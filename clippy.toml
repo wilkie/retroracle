@@ -1,0 +1,2 @@
+# Names the documentation uses as words, not code.
+doc-valid-idents = ["PalmLoom", "MacLoom", "WinLoom", "AmiLoom", "DOSBox", "QEMU", "OpenJDK", ".."]

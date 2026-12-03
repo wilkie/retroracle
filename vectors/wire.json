@@ -1,0 +1,110 @@
+[
+  {
+    "name": "one record",
+    "output": "lstrlen\t\"hello\"\t5\n#end\t\tok\n",
+    "records": [{ "function": "lstrlen", "args": "\"hello\"", "result": "5" }]
+  },
+  {
+    "name": "lines ended by CR, as a Mac's are",
+    "output": "sect\toverlap\t1,5:5:10:10\r#end\t\tok\r",
+    "records": [{ "function": "sect", "args": "overlap", "result": "1,5:5:10:10" }]
+  },
+  {
+    "name": "lines ended by CRLF, as Windows' are",
+    "output": "a\tb\tc\r\nd\te\tf\r\n#end\t\tok\r\n",
+    "records": [
+      { "function": "a", "args": "b", "result": "c" },
+      { "function": "d", "args": "e", "result": "f" }
+    ]
+  },
+  {
+    "name": "no line end after the end marker",
+    "output": "a\tb\tc\n#end\t\tok",
+    "records": [{ "function": "a", "args": "b", "result": "c" }]
+  },
+  {
+    "name": "empty fields",
+    "output": "InitGraf\t\t\n#end\t\tok\n",
+    "records": [{ "function": "InitGraf", "args": "", "result": "" }]
+  },
+  {
+    "name": "the four escapes",
+    "output": "f\ta\\tb\\\\c\tone\\r\\ntwo\n#end\t\tok\n",
+    "records": [{ "function": "f", "args": "a\tb\\c", "result": "one\r\ntwo" }]
+  },
+  {
+    "name": "a note names the section of the records after it",
+    "output": "first\t\t1\n#\t\tinset\ninset\tby 2\t0\n#\t\toffset\noffset\tby 5\t0\n#end\t\tok\n",
+    "records": [
+      { "function": "first", "args": "", "result": "1" },
+      { "function": "inset", "args": "by 2", "result": "0", "section": "inset" },
+      { "function": "offset", "args": "by 5", "result": "0", "section": "offset" }
+    ]
+  },
+  {
+    "name": "a note whose text is in its arguments",
+    "output": "#\tlstrlen\t\nlstrlen\t\"\"\t0\n#end\t\tok\n",
+    "records": [{ "function": "lstrlen", "args": "\"\"", "result": "0", "section": "lstrlen" }]
+  },
+  {
+    "name": "a run of no records that ended",
+    "output": "#end\t\tok\n",
+    "records": []
+  },
+  {
+    "name": "Latin-1, where the configuration says so",
+    "output": "Type\tcafé\tcafé\n#end\t\tok\n",
+    "encoding": "latin1",
+    "records": [{ "function": "Type", "args": "café", "result": "café" }]
+  },
+  {
+    "name": "a byte above seven bits, in ASCII",
+    "output": "Type\tcafé\t1\n#end\t\tok\n",
+    "error": "Encoding { line: 1, byte: 233"
+  },
+  {
+    "name": "nothing written",
+    "output": "",
+    "error": "Silent"
+  },
+  {
+    "name": "only blank lines",
+    "output": "\n\r\n",
+    "error": "Silent"
+  },
+  {
+    "name": "records and no end marker",
+    "output": "a\tb\tc\nd\te\tf\n",
+    "error": "Truncated { records: 2"
+  },
+  {
+    "name": "an end marker that does not say ok",
+    "output": "a\tb\tc\n#end\t\tfailed\n",
+    "error": "Truncated { records: 2"
+  },
+  {
+    "name": "two fields",
+    "output": "a\tb\n#end\t\tok\n",
+    "error": "Fields { line: 1, found: 2"
+  },
+  {
+    "name": "four fields: a tab that was not escaped",
+    "output": "a\tb\tc\td\n#end\t\tok\n",
+    "error": "Fields { line: 1, found: 4"
+  },
+  {
+    "name": "a backslash that escapes nothing",
+    "output": "a\tb\\x\tc\n#end\t\tok\n",
+    "error": "Escape { line: 1"
+  },
+  {
+    "name": "a backslash at a field's end",
+    "output": "a\tb\tc\\\n#end\t\tok\n",
+    "error": "Escape { line: 1"
+  },
+  {
+    "name": "a record after the end marker",
+    "output": "a\tb\tc\n#end\t\tok\nd\te\tf\n",
+    "error": "AfterEnd { line: 3"
+  }
+]

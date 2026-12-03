@@ -1,0 +1,48 @@
+# PalmLoom's oracle, as retroracle reads it: the media, the host and the
+# configurations, each written once.
+#
+# The ROMs are the person's own (oracle/README.md, "ROMs"). Each is told
+# apart by the size and SHA-1 MAME's Palm drivers list it by
+# (oracle/media/roms.json), never by its name.
+
+[project]
+name = "palmloom"
+
+[paths]
+supplied = "roms"
+
+[media.mame]
+source = "tool"
+command = "mame"
+version_args = ["-version"]
+version = "0.264"
+
+[media.rom-iii-30]
+source = "supply"
+about = "Palm III, Palm OS 3.0, English: MAME's palmos30-en.rom"
+size = 2097152
+sha1 = "7fbf592b4dc8c222be510f6cfda21d48ebe22413"
+
+[media.rom-iii-30-debug]
+source = "supply"
+about = "Palm III, Palm OS 3.0, English, the debug ROM: MAME's palmos30-en-dbg.rom"
+size = 2097152
+sha1 = "1c67d6fee2b6a4acd51cda6ef3490305730357ad"
+
+[host.mame]
+driver = "mame"
+command = "mame"
+version = "0.264"
+
+[configuration.iii-30]
+label = "Palm III, 2 MB, Palm OS 3.0 (English)"
+default = true
+media = ["rom-iii-30"]
+host = "mame"
+options = { driver = "palmiii", bios = "3.0e", ramsize = "2M" }
+
+[configuration.iii-30-debug]
+extends = "iii-30"
+label = "Palm III, 2 MB, Palm OS 3.0 (English), the debug ROM"
+media = ["rom-iii-30-debug"]
+options = { bios = "3.0ed" }
