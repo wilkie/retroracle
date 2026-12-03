@@ -11,6 +11,16 @@ name = "palmloom"
 [paths]
 supplied = "roms"
 
+# A probe is oracle/probes/<name>.c, and its case is <name>. It is built to
+# a .prc by the toolchain's container (oracle/toolchain), and reaches the
+# device by injection (oracle/README.md, "Getting a probe onto the device").
+[cases]
+directory = "probes"
+source = "c"
+stimulus = "prc"
+build = ["sh", "toolchain/build-probe.sh", "{source}", "{stimulus}"]
+placed_by = "injected"
+
 [media.mame]
 source = "tool"
 command = "mame"
@@ -32,6 +42,7 @@ sha1 = "1c67d6fee2b6a4acd51cda6ef3490305730357ad"
 [host.mame]
 driver = "mame"
 command = "mame"
+version_args = ["-version"]
 version = "0.264"
 
 [configuration.iii-30]
