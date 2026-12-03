@@ -105,13 +105,13 @@ The others keep the run's directory, with the host's log, under `build/runs/`.
 
 ### Media
 
-In PalmLoom, with no ROM supplied:
+In PalmLoom:
 
 ```
-$ retroracle media
+$ retroracle media --fetch
 mame: ready (0.264 (unknown))
-rom-iii-30: missing
-rom-iii-30-debug: missing
+rom-iii-30: ready (oracle/.cache/media/rom-iii-30)
+rom-iii-30-debug: ready (oracle/.cache/media/rom-iii-30-debug)
 ```
 
 ## A project's oracle.toml
@@ -123,14 +123,10 @@ repository's tests:
 [project]
 name = "palmloom"
 
-[paths]
-supplied = "roms"
-
 [media.rom-iii-30]
-source = "supply"
-about = "Palm III, Palm OS 3.0, English: MAME's palmos30-en.rom"
-size = 2097152
-sha1 = "7fbf592b4dc8c222be510f6cfda21d48ebe22413"
+source = "fetch"
+url = "https://archive.org/download/mame-0.221-roms-merged/pilot1k.zip/palmos30-en.rom"
+sha256 = "5de71eef687ef32ed94d2353184e80ccd5b15239739d20b882ee83c441c1f3ef"
 
 [host.mame]
 driver = "mame"

@@ -241,7 +241,8 @@ mod tests {
     fn palmlooms() {
         let project = Project::parse(PALMLOOM).unwrap();
         assert_eq!(project.project.name, "palmloom");
-        assert_eq!(project.paths.supplied, Path::new("roms"));
+        assert_eq!(project.cases.directory, Path::new("probes"));
+        assert!(matches!(&project.media["rom-iii-30"], Media::Fetch { .. }));
         assert_eq!(
             project.paths.recordings,
             Path::new("recordings"),

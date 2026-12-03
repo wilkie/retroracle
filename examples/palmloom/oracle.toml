@@ -1,15 +1,13 @@
 # PalmLoom's oracle, as retroracle reads it: the media, the host and the
 # configurations, each written once.
 #
-# The ROMs are the person's own (oracle/README.md, "ROMs"). Each is told
-# apart by the size and SHA-1 MAME's Palm drivers list it by
-# (oracle/media/roms.json), never by its name.
+# The ROMs are Palm's, and are never committed. Each is fetched from the
+# Internet Archive's copy of MAME 0.221's ROM set into oracle/.cache, and
+# held to its SHA-256; they are the dumps MAME's Palm drivers list
+# (oracle/media/roms.json: palmos30-en.rom and palmos30-en-dbg.rom).
 
 [project]
 name = "palmloom"
-
-[paths]
-supplied = "roms"
 
 # A probe is oracle/probes/<name>.c, and its case is <name>. It is built to
 # a .prc by the toolchain's container (oracle/toolchain), and reaches the
@@ -28,16 +26,14 @@ version_args = ["-version"]
 version = "0.264"
 
 [media.rom-iii-30]
-source = "supply"
-about = "Palm III, Palm OS 3.0, English: MAME's palmos30-en.rom"
-size = 2097152
-sha1 = "7fbf592b4dc8c222be510f6cfda21d48ebe22413"
+source = "fetch"
+url = "https://archive.org/download/mame-0.221-roms-merged/pilot1k.zip/palmos30-en.rom"
+sha256 = "5de71eef687ef32ed94d2353184e80ccd5b15239739d20b882ee83c441c1f3ef"
 
 [media.rom-iii-30-debug]
-source = "supply"
-about = "Palm III, Palm OS 3.0, English, the debug ROM: MAME's palmos30-en-dbg.rom"
-size = 2097152
-sha1 = "1c67d6fee2b6a4acd51cda6ef3490305730357ad"
+source = "fetch"
+url = "https://archive.org/download/mame-0.221-roms-merged/pilot1k.zip/palmos30-en-dbg.rom"
+sha256 = "5ab96711028d7628d46e5027f73dd38c9b839b22a4c63b597ec55a0b8823864e"
 
 [host.mame]
 driver = "mame"
