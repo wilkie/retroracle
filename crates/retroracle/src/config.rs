@@ -17,6 +17,8 @@ pub struct Project {
     #[serde(default)]
     pub paths: Paths,
     #[serde(default)]
+    pub cases: Cases,
+    #[serde(default)]
     pub media: BTreeMap<String, Media>,
     #[serde(default)]
     pub host: BTreeMap<String, Host>,
@@ -56,16 +58,59 @@ impl Default for Paths {
     }
 }
 
-/// An emulator or runtime a reference runs on.
+/// Where a project's cases are, and how each becomes what the reference is
+/// given (`SPEC.md`, 6.2).
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Cases {
+    /// The directory of them: a case's id is its path in it, less its
+    /// extension.
+    pub directory: PathBuf,
+    /// The extension of a case's source.
+    pub source: String,
+    /// The extension of the stimulus built from it, kept in the build
+    /// directory. Where there is none, the source is itself the stimulus.
+    pub stimulus: Option<String>,
+    /// The command that builds one: `{source}`, `{stimulus}`, `{case}` and
+    /// `{oracle}` are filled in. It runs in the oracle's directory.
+    pub build: Vec<String>,
+    /// How a stimulus reaches the reference, where that is not the way a
+    /// person's would: `injected`.
+    pub placed_by: Option<String>,
+}
+
+impl Default for Cases {
+    fn default() -> Self {
+        Self {
+            directory: "cases".into(),
+            source: "c".into(),
+            stimulus: None,
+            build: Vec::new(),
+            placed_by: None,
+        }
+    }
+}
+
+/// An emulator or runtime a reference runs on.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Host {
-    /// Which of retroracle's drivers runs it: `mame`, `process`.
+    /// Which of retroracle's drivers runs it: `command`, a program of the
+    /// project's that is handed the stimulus and writes the records; `mame`.
     pub driver: String,
     pub command: String,
+    /// What the command is given. `{stimulus}`, `{output}`, `{run}`,
+    /// `{oracle}`, `{case}`, `{configuration}`, `{option.NAME}` and
+    /// `{media.NAME}` are filled in.
+    #[serde(default)]
+    pub args: Vec<String>,
+    /// The arguments that make it say its version.
+    pub version_args: Option<Vec<String>>,
     /// The version the recordings were made on. Another is refused, since an
     /// oracle that changes underneath is not an oracle.
     pub version: Option<String>,
+    /// The seconds a run is given, where its case does not say.
+    pub timeout: Option<f64>,
 }
 
 /// A configuration as it is written: perhaps only what it changes of

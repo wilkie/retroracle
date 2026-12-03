@@ -24,6 +24,9 @@ pub struct Run {
     /// A file whose appearing says the run is complete, where the host does
     /// not exit of itself.
     pub done: Option<PathBuf>,
+    /// A file the records are written to: its end marker says the run is
+    /// complete, as `done` does.
+    pub records: Option<PathBuf>,
     pub timeout: Duration,
     /// Where the host's own output goes.
     pub log: PathBuf,
@@ -35,7 +38,7 @@ pub enum Ended {
     /// The host exited of itself, with this code; `None` where a signal
     /// ended it.
     Exited(Option<i32>),
-    /// The `done` file appeared, and the host was stopped.
+    /// The `done` file or the end marker appeared, and the host was stopped.
     Signalled,
     /// Neither, within the budget: the host was stopped.
     TimedOut,
@@ -60,6 +63,7 @@ impl Run {
             env_remove: Vec::new(),
             directory: None,
             done: None,
+            records: None,
             timeout: Duration::from_mins(5),
             log: log.into(),
         }
@@ -93,7 +97,10 @@ impl Run {
             if let Some(status) = child.try_wait()? {
                 break Ended::Exited(status.code());
             }
-            if self.done.as_ref().is_some_and(|done| done.exists()) {
+            let ended = self.records.as_ref().is_some_and(|records| {
+                fs::read(records).is_ok_and(|bytes| crate::wire::ended(&bytes))
+            });
+            if ended || self.done.as_ref().is_some_and(|done| done.exists()) {
                 break Ended::Signalled;
             }
             if started.elapsed() >= self.timeout {

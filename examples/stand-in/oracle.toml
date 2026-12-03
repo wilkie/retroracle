@@ -1,0 +1,24 @@
+# A reference that is only a shell: to try the recorder, and to test it,
+# with no emulator and no media.
+#
+# Each case is a shell script, and is its own stimulus. The host is handed
+# the script and where to write, as an emulator's driver would be handed a
+# probe.
+
+[project]
+name = "stand-in"
+
+[cases]
+source = "sh"
+
+[host.sh]
+driver = "command"
+command = "sh"
+args = ["{stimulus}", "{output}"]
+version = "posix"
+timeout = 20
+
+[configuration.sh]
+label = "A POSIX shell, standing in for a reference"
+default = true
+host = "sh"

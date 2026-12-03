@@ -171,6 +171,12 @@ pub fn end() -> String {
     format!("{END}\t\tok\n")
 }
 
+/// Whether an output, as far as it has been written, has its end marker:
+/// what tells a recorder the run is complete while the host still runs.
+pub fn ended(bytes: &[u8]) -> bool {
+    lines(bytes).any(|line| line.starts_with(b"#end\t") && line.ends_with(b"\tok"))
+}
+
 /// The lines of an output, ended by LF, CR or CRLF.
 fn lines(bytes: &[u8]) -> impl Iterator<Item = &[u8]> {
     let mut rest = bytes;
@@ -255,6 +261,15 @@ mod tests {
                 (found, _, _) => panic!("{}: {found:?}", vector.name),
             }
         }
+    }
+
+    #[test]
+    fn the_end_marker_is_seen_as_it_is_written() {
+        assert!(!ended(b""));
+        assert!(!ended(b"a\tb\tc\n#end\t\to"));
+        assert!(!ended(b"note\t#end\tok\n"));
+        assert!(ended(b"a\tb\tc\r\n#end\t\tok"));
+        assert!(ended(end().as_bytes()));
     }
 
     #[test]

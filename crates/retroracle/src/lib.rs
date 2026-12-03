@@ -16,18 +16,21 @@
 //! - [`gaps`]: known differences as data, and the ratchet;
 //! - [`config`]: a project's `oracle.toml`;
 //! - [`media`]: media fetched, supplied, or a tool, each held to its pin;
-//! - [`host`]: a host run with no window, to its end or its budget.
+//! - [`host`]: a host run with no window, to its end or its budget;
+//! - [`case`]: cases, found by convention, and their hashes;
+//! - [`record`]: one run of a case on a configuration, and its recording.
 //!
-//! What is not: cases and their discovery, installations and their
-//! fingerprints, the recorder that joins these up, staleness, the report
-//! (`ROADMAP.md`).
+//! What is not: installations and their fingerprints, timelines played,
+//! MAME and the other emulators run, the report (`ROADMAP.md`).
 
+pub mod case;
 pub mod compare;
 pub mod config;
 pub mod gaps;
 pub mod hash;
 pub mod host;
 pub mod media;
+pub mod record;
 pub mod recording;
 pub mod wire;
 

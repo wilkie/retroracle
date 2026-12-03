@@ -13,27 +13,31 @@ so what serves it will serve the rest.
 
 The wire format and its vectors; the recording and its canonical JSON; a
 case's hash; comparison; gaps and the ratchet; `oracle.toml`; media; a host
-run to its end or its budget. `README.md`, "Status".
+run to its end marker or its budget.
+
+And the recorder, proven on a reference that is only a shell
+(`examples/stand-in`): cases by convention and their sidecars; one run from
+a scratch directory, with each of its six outcomes told apart; a recording
+written only when the reference answers the same twice; what changed said
+before it is written; `reproduce`; and `status`, by the case's hash.
+`README.md`, "Status".
 
 ## Phase 1 -- PalmLoom records once
 
 What PalmLoom's phase 0 needs, built here and not there:
 
-- **Cases.** A probe case by convention (`oracle/probes/<name>.c`), its
-  sidecar where it needs one, and its hash from its built binary.
-- **The recorder.** One run: a scratch state, the stimulus placed, the host
-  started, the output taken, validated and written as a recording. Each
-  outcome told apart: complete, silent, truncated, timed out, the host
-  failed (`SPEC.md`, 9.2).
 - **MAME, run.** The driver here builds MAME's command line and has not yet
-  run it. A Lua script of retroracle's own that taps a write address and
-  stops the machine at the end marker, for PalmLoom's records through the
-  UART; MacLoom's block of memory beside it.
-- **Hooks.** What is a project's own stays a program of the project's that
-  retroracle runs: placing the stimulus (PalmLoom's injection), building a
-  probe. Their protocol is to be written with PalmLoom's as the first.
-- **`record --twice`**, and `reproduce`: a probe whose records are not the
-  same each time is not yet an oracle (`SPEC.md`, 9.3).
+  run it: the ROMs laid out by the names MAME knows them by, and a Lua
+  script of retroracle's own that taps a write address and writes what it
+  takes to the output, for PalmLoom's records through the UART; MacLoom's
+  block of memory beside it.
+- **Placing the stimulus.** What is a project's own stays a program of the
+  project's that retroracle runs: PalmLoom's injection is the first.
+- **Installations.** PalmLoom's is a save state; its fingerprint goes in the
+  recording.
+- **Timelines.** A case that has one is refused today.
+- **Staleness by the reference**, as well as by the case: a recording whose
+  media or host is no longer the configuration's.
 
 Done when PalmLoom's `rectops` is recorded three times with the same bytes
 by `retroracle record`, and no script of PalmLoom's own does what retroracle

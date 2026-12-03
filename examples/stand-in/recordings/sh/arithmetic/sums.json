@@ -1,0 +1,53 @@
+{
+  "case": "arithmetic/sums",
+  "caseHash": "sha256:9264f604f0848f63eabee15f79db044643796014449e0e72c1081c5fc946cee3",
+  "configuration": "sh",
+  "observations": {
+    "records": {
+      "kind": "records",
+      "storage": "full",
+      "value": [
+        {
+          "args": "2 3",
+          "function": "add",
+          "result": "5",
+          "section": "add"
+        },
+        {
+          "args": "-2 3",
+          "function": "add",
+          "result": "1",
+          "section": "add"
+        },
+        {
+          "args": "7 2",
+          "function": "divide",
+          "result": "3",
+          "section": "divide"
+        },
+        {
+          "args": "-7 2",
+          "function": "divide",
+          "result": "-3",
+          "section": "divide"
+        },
+        {
+          "args": "-7 2",
+          "function": "remainder",
+          "result": "-1",
+          "section": "divide"
+        }
+      ]
+    }
+  },
+  "oracle": 1,
+  "recorder": "0.1.0",
+  "reference": {
+    "host": {
+      "name": "sh",
+      "version": "posix"
+    },
+    "label": "A POSIX shell, standing in for a reference",
+    "media": {}
+  }
+}

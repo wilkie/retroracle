@@ -25,9 +25,9 @@ to be built in, and who takes it up when.
 
 ## Status
 
-A scaffold, with the parts that need no emulator built and tested. **It
-does not record yet.** PalmLoom is to be its first consumer, and WinLoom the
-second (`ROADMAP.md`).
+It records, from a reference that is a program on this machine. **It does
+not run an emulator yet**, and that is the next step: PalmLoom is to be its
+first consumer, and WinLoom the second (`ROADMAP.md`).
 
 | Part | Where | State |
 | --- | --- | --- |
@@ -36,13 +36,15 @@ second (`ROADMAP.md`).
 | Hashes, and a case's hash | `hash.rs` | Built |
 | A subject's observations held to a recording's | `compare.rs` | Built: exact comparison only |
 | Known differences as data, and the ratchet | `gaps.rs` | Built |
-| A project's `oracle.toml`: media, hosts, configurations | `config.rs` | Built |
+| A project's `oracle.toml`: media, hosts, configurations, cases | `config.rs` | Built |
 | Media fetched, supplied, or a tool, each held to its pin | `media.rs` | Built |
-| A host run with no window, to its end or its budget; MAME | `host.rs` | Built; MAME's command line only, and not yet run by it |
-| Cases and their discovery | | To come |
+| A host run with no window, to its end marker or its budget | `host.rs` | Built |
+| Cases found by convention, their sidecars and their hashes | `case.rs` | Built |
+| One run, and each way it ends; a recording written only when the reference answers the same twice | `record.rs` | Built, for a host that is a command |
+| Recordings stale, missing and orphaned | `record.rs` | Built, by the case's hash; not yet by the reference's identity |
+| MAME run | `host.rs` | Its command line only; never yet run by it |
+| Timelines played | | To come |
 | Installations and their fingerprints | | To come |
-| The recorder, joining these up | | To come |
-| Stale recordings found | | To come |
 | The conformance report, and citations | | To come |
 | DOSBox, QEMU, FS-UAE; a display that is not there | | To come |
 | Tolerances a case declares; reducers | | To come |
@@ -50,16 +52,58 @@ second (`ROADMAP.md`).
 ## The command
 
 ```
-retroracle media [--fetch] [DIRECTORY]       what media is to hand
-retroracle configurations [DIRECTORY]        which references are ready
-retroracle records OUTPUT [--latin1]         a probe's output, as records
+retroracle media [--fetch]             what media is to hand
+retroracle configurations              which references are ready
+retroracle cases                       the cases, and where each is recorded
+retroracle build [CASE...]             builds stimuli
+retroracle record [CASE...] [--configuration C] [--twice] [--check]
+                                       asks the reference, and writes
+retroracle reproduce [CASE...] [--configuration C]
+                                       asks again and compares, writing nothing
+retroracle status                      recordings stale, missing or orphaned
+retroracle records OUTPUT [--latin1]   a probe's output, as records
 retroracle compare RECORDING OUTPUT [--gaps FILE] [--latin1]
-                                             a subject's output, held
+                                       a subject's output, held
 ```
 
-`DIRECTORY` is where a project's `oracle.toml` is: `oracle/`, or here. A
-command that ran and found something wanting exits 1; one that could not run
-exits 2.
+The oracle is the directory a project's `oracle.toml` is in: the one
+`--oracle` names, or `oracle/`, or here. A command that ran and found
+something wanting exits 1; one that could not run exits 2.
+
+### Recording
+
+`examples/stand-in` is a project whose reference is a shell, to try the
+recorder with no emulator:
+
+```
+$ cd examples/stand-in
+$ retroracle record
+arithmetic/sums on sh: as recorded
+```
+
+A run ends in one of six ways, and only the first writes anything:
+
+| Outcome | Meaning |
+| --- | --- |
+| complete | The end marker arrived and the output validates |
+| silent | The host ran and nothing was written |
+| truncated | Records arrived, the host ended, and the end marker did not arrive |
+| timeout | No end marker within the budget |
+| host-failed | The host itself failed |
+| invalid | Something was written that is not the wire format |
+
+The others keep the run's directory, with the host's log, under `build/runs/`.
+
+- A case with no recording is asked **twice**, and recorded only if the two
+  answers are the same bytes. A reference that does not agree with itself is
+  `unstable`, and nothing is written.
+- Recording a case that has a recording says what changed, by record, before
+  it writes; `--check` says and does not write.
+- `reproduce` asks again and writes nothing: does my reference still agree?
+- The run ends at the end marker, not at a budget of time: a host that never
+  exits is stopped when its probe is done.
+
+### Media
 
 In PalmLoom, with no ROM supplied:
 
@@ -99,6 +143,19 @@ default = true
 media = ["rom-iii-30"]
 host = "mame"
 options = { driver = "palmiii", bios = "3.0e", ramsize = "2M" }
+```
+
+A host whose driver is `command` is a program of the project's own, handed
+the stimulus and where to write the records:
+
+```toml
+[cases]
+source = "sh"                       # cases/<suite>/<name>.sh is <suite>/<name>
+
+[host.sh]
+driver = "command"
+command = "sh"
+args = ["{stimulus}", "{output}"]
 ```
 
 Media is one of three things: `fetch` (a URL, held to a SHA-256), `supply`

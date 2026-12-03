@@ -700,6 +700,7 @@ A run ends in exactly one of these ways:
 | `truncated` | Records arrived and the end marker did not |
 | `timeout` | No completion signal within the budget |
 | `host-failed` | The host exited or crashed first |
+| `invalid` | Something was written that is not the wire format |
 
 Only `complete` writes a recording. The others keep the scratch state and the
 host log for inspection.
