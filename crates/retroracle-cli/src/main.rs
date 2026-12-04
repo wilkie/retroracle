@@ -6,6 +6,8 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use retroracle::case;
 use retroracle::compare::compare;
@@ -21,9 +23,9 @@ retroracle media [--fetch]             what media is to hand
 retroracle configurations              which references are ready
 retroracle cases                       the cases, and where each is recorded
 retroracle build [CASE...]             builds stimuli
-retroracle record [CASE...] [--configuration C] [--twice] [--check]
+retroracle record [CASE...] [--configuration C] [--twice] [--check] [--jobs N]
                                        asks the reference, and writes
-retroracle reproduce [CASE...] [--configuration C]
+retroracle reproduce [CASE...] [--configuration C] [--jobs N]
                                        asks again and compares, writing nothing
 retroracle status                      recordings stale, missing or orphaned
 retroracle records OUTPUT [--latin1]   a probe's output, as records
@@ -32,10 +34,11 @@ retroracle compare RECORDING OUTPUT [--gaps FILE] [--latin1]
 retroracle version
 
   --oracle DIRECTORY    where oracle.toml is: oracle/, or here
+  --jobs N              runs made side by side: 1, unless said
   CASE                  a case's id, or a suite's, ending in /";
 
 /// The flags that take a value.
-const VALUED: [&str; 3] = ["--oracle", "--gaps", "--configuration"];
+const VALUED: [&str; 4] = ["--oracle", "--gaps", "--configuration", "--jobs"];
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -72,6 +75,12 @@ fn run(args: &[String]) -> Result<bool, String> {
         Encoding::Ascii
     };
     let oracle = || directory(value("--oracle"));
+    let jobs = match value("--jobs") {
+        Some(jobs) => jobs
+            .parse::<usize>()
+            .map_err(|_| format!("--jobs {jobs}: not a number"))?,
+        None => 1,
+    };
 
     match args.first().map(String::as_str) {
         Some("media") => media(&oracle()?, flag("--fetch")),
@@ -87,11 +96,19 @@ fn run(args: &[String]) -> Result<bool, String> {
                 value("--configuration"),
                 runs,
                 !flag("--check"),
+                jobs,
             )
         }
         Some("reproduce") => {
             let recorder = Recorder::open(&oracle()?)?;
-            record(&recorder, &plain, value("--configuration"), Some(1), false)
+            record(
+                &recorder,
+                &plain,
+                value("--configuration"),
+                Some(1),
+                false,
+                jobs,
+            )
         }
         Some("status") => status(&Recorder::open(&oracle()?)?),
         Some("records") => {
@@ -248,84 +265,124 @@ fn build(recorder: &Recorder, named: &[&str]) -> Result<bool, String> {
     Ok(built)
 }
 
-/// Records, or with `write` unset only asks and compares.
+/// What a run is to be said as, or why it could not be made.
+type Said = Result<(String, Recorded), String>;
+
+/// Records, or with `write` unset only asks and compares. With more than
+/// one job, the runs are made side by side and said in order at the end:
+/// each is a reference of its own, in a directory of its own.
 fn record(
     recorder: &Recorder,
     named: &[&str],
     configuration: Option<&str>,
     runs: Option<usize>,
     write: bool,
+    jobs: usize,
 ) -> Result<bool, String> {
     let cases = recorder.cases()?;
-    let mut good = true;
-
+    let mut asked = Vec::new();
     for case in case::select(&cases, named)? {
+        // Built once, before any of its configurations is run.
+        recorder.build(case)?;
         let on = match configuration {
             Some(configuration) => vec![configuration.to_string()],
             None => case.configurations(&recorder.project)?,
         };
-        for configuration in on {
-            let what = format!("{} on {configuration}", case.id);
-            match recorder.record(case, &configuration, runs, write)? {
-                Recorded::Stable {
-                    runs,
-                    before,
-                    written,
-                    recording,
-                } => {
-                    let records = recording.observations["records"]
-                        .as_records()
-                        .map_or(0, |records| records.len());
-                    match before {
-                        Before::Same => println!("{what}: as recorded"),
-                        Before::Nothing if written => {
-                            println!(
-                                "{what}: recorded: {records} records, the same in {runs} runs"
-                            );
-                        }
-                        Before::Nothing => {
-                            good = false;
-                            println!("{what}: not recorded yet: {records} records");
-                        }
-                        Before::Changed(changed) => {
-                            // Without writing, a change is what was asked
-                            // after, and it fails.
-                            good &= written;
-                            let verb = if written { "recorded again" } else { "differs" };
-                            println!("{what}: {verb}:");
-                            for change in changed {
-                                println!("  {change}");
-                            }
-                        }
+        asked.extend(on.into_iter().map(|configuration| (case, configuration)));
+    }
+    let one = |index: usize| {
+        let (case, configuration) = &asked[index];
+        let outcome = recorder.record_built(case, configuration, runs, write)?;
+        Ok::<_, String>((format!("{} on {configuration}", case.id), outcome))
+    };
+
+    let mut good = true;
+    if jobs <= 1 {
+        for index in 0..asked.len() {
+            let (what, outcome) = one(index)?;
+            good &= say(&what, outcome);
+        }
+        return Ok(good);
+    }
+
+    let next = AtomicUsize::new(0);
+    let done: Vec<Mutex<Option<Said>>> = asked.iter().map(|_| Mutex::new(None)).collect();
+    std::thread::scope(|scope| {
+        for _ in 0..jobs.min(asked.len()) {
+            scope.spawn(|| {
+                loop {
+                    let index = next.fetch_add(1, Ordering::Relaxed);
+                    if index >= asked.len() {
+                        break;
                     }
+                    *done[index].lock().expect("no run panics holding it") = Some(one(index));
                 }
-                Recorded::Unstable { differences } => {
-                    good = false;
-                    println!("{what}: unstable: the reference did not answer the same twice:");
-                    for difference in differences {
-                        println!("  {difference}");
-                    }
+            });
+        }
+    });
+    for slot in done {
+        let result = slot.into_inner().expect("no run panics holding it");
+        let (what, outcome) = result.expect("every run was made")?;
+        good &= say(&what, outcome);
+    }
+    Ok(good)
+}
+
+/// Says what became of recording one case on one configuration, and whether
+/// it is as it should be.
+fn say(what: &str, recorded: Recorded) -> bool {
+    match recorded {
+        Recorded::Stable {
+            runs,
+            before,
+            written,
+            recording,
+        } => {
+            let records = recording.observations["records"]
+                .as_records()
+                .map_or(0, |records| records.len());
+            match before {
+                Before::Same => {
+                    println!("{what}: as recorded");
+                    true
                 }
-                Recorded::Failed(attempt) => {
-                    good = false;
-                    println!("{what}: {}", attempt.outcome);
-                    println!("  kept: {}", near(&attempt.scratch));
-                    for line in attempt
-                        .log_tail
-                        .lines()
-                        .rev()
-                        .take(8)
-                        .collect::<Vec<_>>()
-                        .iter()
-                        .rev()
-                    {
-                        println!("  | {line}");
+                Before::Nothing if written => {
+                    println!("{what}: recorded: {records} records, the same in {runs} runs");
+                    true
+                }
+                Before::Nothing => {
+                    println!("{what}: not recorded yet: {records} records");
+                    false
+                }
+                Before::Changed(changed) => {
+                    // Without writing, a change is what was asked after,
+                    // and it fails.
+                    let verb = if written { "recorded again" } else { "differs" };
+                    println!("{what}: {verb}:");
+                    for change in changed {
+                        println!("  {change}");
                     }
+                    written
                 }
             }
         }
+        Recorded::Unstable { differences } => {
+            println!("{what}: unstable: the reference did not answer the same twice:");
+            for difference in differences {
+                println!("  {difference}");
+            }
+            false
+        }
+        Recorded::Failed(attempt) => {
+            println!("{what}: {}", attempt.outcome);
+            println!("  kept: {}", near(&attempt.scratch));
+            let lines: Vec<&str> = attempt.log_tail.lines().collect();
+            for line in &lines[lines.len().saturating_sub(8)..] {
+                println!("  | {line}");
+            }
+            false
+        }
     }
-    Ok(good)
 }
 
 fn status(recorder: &Recorder) -> Result<bool, String> {

@@ -58,7 +58,7 @@ retroracle media [--fetch]             what media is to hand
 retroracle configurations              which references are ready
 retroracle cases                       the cases, and where each is recorded
 retroracle build [CASE...]             builds stimuli
-retroracle record [CASE...] [--configuration C] [--twice] [--check]
+retroracle record [CASE...] [--configuration C] [--twice] [--check] [--jobs N]
                                        asks the reference, and writes
 retroracle reproduce [CASE...] [--configuration C]
                                        asks again and compares, writing nothing
@@ -102,6 +102,8 @@ The others keep the run's directory, with the host's log, under `build/runs/`.
 - Recording a case that has a recording says what changed, by record, before
   it writes; `--check` says and does not write.
 - `reproduce` asks again and writes nothing: does my reference still agree?
+- `--jobs N` makes N runs side by side: each is a reference of its own, in
+  a directory of its own.
 - The run ends at the end marker, not at a budget of time: a host that never
   exits is stopped when its probe is done.
 

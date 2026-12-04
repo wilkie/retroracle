@@ -390,6 +390,18 @@ impl Recorder {
         write: bool,
     ) -> Result<Recorded, String> {
         self.build(case)?;
+        self.record_built(case, configuration, runs, write)
+    }
+
+    /// The same, of a case whose stimulus is built already: what several
+    /// configurations of one case, recorded at once, each do.
+    pub fn record_built(
+        &self,
+        case: &Case,
+        configuration: &str,
+        runs: Option<usize>,
+        write: bool,
+    ) -> Result<Recorded, String> {
         let committed = self.committed(&case.id, configuration)?;
         let runs = runs
             .unwrap_or(if committed.is_some() { 1 } else { 2 })
