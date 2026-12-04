@@ -25,9 +25,11 @@ to be built in, and who takes it up when.
 
 ## Status
 
-It records, from a reference that is a program on this machine. **It does
-not run an emulator yet**, and that is the next step: PalmLoom is to be its
-first consumer, and WinLoom the second (`ROADMAP.md`).
+It records. **PalmLoom, its first consumer, records a real Palm OS ROM
+under MAME with it**: the host is a command of PalmLoom's own that
+retroracle runs, hands the probe to, and stops at the end marker. What is
+PalmLoom's and what is every project's is still to be drawn apart, and
+WinLoom is next (`ROADMAP.md`).
 
 | Part | Where | State |
 | --- | --- | --- |
@@ -42,7 +44,7 @@ first consumer, and WinLoom the second (`ROADMAP.md`).
 | Cases found by convention, their sidecars and their hashes | `case.rs` | Built |
 | One run, and each way it ends; a recording written only when the reference answers the same twice | `record.rs` | Built, for a host that is a command |
 | Recordings stale, missing and orphaned | `record.rs` | Built, by the case's hash; not yet by the reference's identity |
-| MAME run | `host.rs` | Its command line only; never yet run by it |
+| MAME run | `host.rs` | Its command line only; PalmLoom runs MAME by a script of its own |
 | Timelines played | | To come |
 | Installations and their fingerprints | | To come |
 | The conformance report, and citations | | To come |

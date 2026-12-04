@@ -24,24 +24,26 @@ before it is written; `reproduce`; and `status`, by the case's hash.
 
 ## Phase 1 -- PalmLoom records once
 
-What PalmLoom's phase 0 needs, built here and not there:
+**Done.** PalmLoom's `rectops` is recorded on Palm OS 3.0 under MAME by
+`retroracle record`: built in PalmLoom's container, asked twice to be
+written and a third time by `reproduce`, on two configurations.
 
-- **MAME, run.** The driver here builds MAME's command line and has not yet
-  run it: the ROMs laid out by the names MAME knows them by, and a Lua
-  script of retroracle's own that taps a write address and writes what it
-  takes to the output, for PalmLoom's records through the UART; MacLoom's
-  block of memory beside it.
-- **Placing the stimulus.** What is a project's own stays a program of the
-  project's that retroracle runs: PalmLoom's injection is the first.
-- **Installations.** PalmLoom's is a save state; its fingerprint goes in the
-  recording.
+It is done with the `command` driver: MAME is run by a script of PalmLoom's
+(`oracle/host/mame.sh`), and a Lua script of PalmLoom's calibrates the
+device, injects the probe and taps the UART. That was the shortest way to a
+real recording, and it leaves here what a second MAME project would write
+again. To draw out, with MacLoom as the second case:
+
+- **MAME's run**: the ROMs laid out by the names MAME knows them by, its
+  command line (`host.rs` has it, unused), its settings kept out.
+- **A tap on a write address** that takes bytes to the output and stops at
+  the end marker: every project's. What places the stimulus stays the
+  project's own.
+- **Installations.** PalmLoom has none: it boots cold, since the MAME
+  installed crashes loading a save state.
 - **Timelines.** A case that has one is refused today.
 - **Staleness by the reference**, as well as by the case: a recording whose
   media or host is no longer the configuration's.
-
-Done when PalmLoom's `rectops` is recorded three times with the same bytes
-by `retroracle record`, and no script of PalmLoom's own does what retroracle
-should.
 
 ## Phase 2 -- PalmLoom replays
 

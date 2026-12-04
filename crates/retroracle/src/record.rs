@@ -237,6 +237,16 @@ impl Recorder {
         Ok(identities)
     }
 
+    /// A host's command: one of the project's own, where it is a path, is
+    /// in the oracle's directory.
+    fn command(&self, host: &config::Host) -> String {
+        if host.command.contains('/') {
+            shown(&self.directory.join(&host.command))
+        } else {
+            host.command.clone()
+        }
+    }
+
     /// Where a recording of this configuration comes from.
     fn reference(
         &self,
@@ -311,9 +321,10 @@ impl Recorder {
         }
 
         let identities = self.media(&resolved, &mut values)?;
-        let version = host_version(&resolved.host, host)?;
+        let command = self.command(host);
+        let version = host_version(&resolved.host, host, &command)?;
 
-        let mut run = Run::new(&host.command, &scratch.join("host.log"));
+        let mut run = Run::new(&command, &scratch.join("host.log"));
         run.args = host
             .args
             .iter()
@@ -464,37 +475,41 @@ fn shown(path: &Path) -> String {
     path.to_string_lossy().into_owned()
 }
 
-/// Fills in the `{names}` of a command's argument. A name nothing has is
-/// refused: an argument silently left empty is a run of something else.
+/// Fills in the `{names}` of a command's argument, the innermost first, so
+/// that one name may be made of another: `{media.{option.rom}}`. A name
+/// nothing has is refused: an argument silently left empty is a run of
+/// something else.
 fn expand(text: &str, values: &BTreeMap<String, String>) -> Result<String, String> {
-    let mut out = String::new();
-    let mut rest = text;
-    while let Some(open) = rest.find('{') {
-        let Some(length) = rest[open..].find('}') else {
-            return Err(format!("{text}: a brace that is not closed"));
+    let mut out = text.to_string();
+    loop {
+        let Some(close) = out.find('}') else {
+            return if out.contains('{') {
+                Err(format!("{text}: a brace that is not closed"))
+            } else {
+                Ok(out)
+            };
         };
-        let name = &rest[open + 1..open + length];
+        let Some(open) = out[..close].rfind('{') else {
+            return Err(format!("{text}: a brace that is not opened"));
+        };
+        let name = &out[open + 1..close];
         let value = values
             .get(name)
             .ok_or_else(|| format!("{text}: nothing is called {{{name}}}"))?;
-        out.push_str(&rest[..open]);
-        out.push_str(value);
-        rest = &rest[open + length + 1..];
+        out.replace_range(open..=close, value);
     }
-    out.push_str(rest);
-    Ok(out)
 }
 
 /// The version a recording gives its host: the one pinned, checked against
 /// what the host says where it can be asked.
-fn host_version(name: &str, host: &config::Host) -> Result<String, String> {
+fn host_version(name: &str, host: &config::Host, command: &str) -> Result<String, String> {
     let Some(args) = &host.version_args else {
         return Ok(host
             .version
             .clone()
             .unwrap_or_else(|| "unpinned".to_string()));
     };
-    let said = media::tool_version(&host.command, args)
+    let said = media::tool_version(command, args)
         .ok_or_else(|| format!("host {name}: {} cannot be run", host.command))?;
     match &host.version {
         Some(pinned) if said.contains(pinned.as_str()) => Ok(pinned.clone()),
@@ -565,6 +580,21 @@ mod tests {
                 .unwrap_err()
                 .contains("not closed")
         );
+        assert!(
+            expand("stimulus}", &values)
+                .unwrap_err()
+                .contains("not opened")
+        );
+
+        // One name made of another.
+        let values = BTreeMap::from([
+            ("option.rom".to_string(), "rom-iii-30".to_string()),
+            ("media.rom-iii-30".to_string(), "/cache/rom".to_string()),
+        ]);
+        assert_eq!(
+            expand("{media.{option.rom}}", &values).unwrap(),
+            "/cache/rom"
+        );
     }
 
     #[test]
@@ -577,19 +607,25 @@ mod tests {
             version: version.map(str::to_string),
             timeout: None,
         };
-        assert_eq!(host_version("h", &host(None, None)).unwrap(), "unpinned");
-        assert_eq!(host_version("h", &host(None, Some("1.0"))).unwrap(), "1.0");
         assert_eq!(
-            host_version("h", &host(Some("--version"), Some("cargo "))).unwrap(),
+            host_version("h", &host(None, None), "cargo").unwrap(),
+            "unpinned"
+        );
+        assert_eq!(
+            host_version("h", &host(None, Some("1.0")), "cargo").unwrap(),
+            "1.0"
+        );
+        assert_eq!(
+            host_version("h", &host(Some("--version"), Some("cargo ")), "cargo").unwrap(),
             "cargo "
         );
         assert!(
-            host_version("h", &host(Some("--version"), None))
+            host_version("h", &host(Some("--version"), None), "cargo")
                 .unwrap()
                 .starts_with("cargo ")
         );
         assert!(
-            host_version("h", &host(Some("--version"), Some("0.0.0-never")))
+            host_version("h", &host(Some("--version"), Some("0.0.0-never")), "cargo")
                 .unwrap_err()
                 .contains("pinned to 0.0.0-never")
         );

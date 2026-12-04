@@ -35,21 +35,35 @@ source = "fetch"
 url = "https://archive.org/download/mame-0.221-roms-merged/pilot1k.zip/palmos30-en-dbg.rom"
 sha256 = "5ab96711028d7628d46e5027f73dd38c9b839b22a4c63b597ec55a0b8823864e"
 
+# MAME, run by host/mame.sh: it lays out the ROM as MAME wants it, and
+# host/record.lua calibrates the device, injects the probe and takes what
+# it writes to the UART.
 [host.mame]
-driver = "mame"
-command = "mame"
+driver = "command"
+command = "host/mame.sh"
+args = [
+    "{run}",
+    "{stimulus}",
+    "{output}",
+    "{option.driver}",
+    "{option.bios}",
+    "{option.ramsize}",
+    "{option.rom}",
+    "{media.{option.media}}",
+]
 version_args = ["-version"]
 version = "0.264"
+timeout = 120
 
 [configuration.iii-30]
 label = "Palm III, 2 MB, Palm OS 3.0 (English)"
 default = true
 media = ["rom-iii-30"]
 host = "mame"
-options = { driver = "palmiii", bios = "3.0e", ramsize = "2M" }
+options = { driver = "palmiii", bios = "3.0e", ramsize = "2M", rom = "palmos30-en.rom", media = "rom-iii-30" }
 
 [configuration.iii-30-debug]
 extends = "iii-30"
 label = "Palm III, 2 MB, Palm OS 3.0 (English), the debug ROM"
 media = ["rom-iii-30-debug"]
-options = { bios = "3.0ed" }
+options = { bios = "3.0ed", rom = "palmos30-en-dbg.rom", media = "rom-iii-30-debug" }
