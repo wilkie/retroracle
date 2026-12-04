@@ -200,7 +200,14 @@ impl Media {
 /// What a tool says its version is: the first line it prints that has any
 /// text. `None` where it cannot be run.
 pub fn tool_version(command: &str, args: &[String]) -> Option<String> {
-    let output = Command::new(command).args(args).output().ok()?;
+    // No display: an emulator asked its version may wait on one that is
+    // named and does not answer, a minute or more.
+    let output = Command::new(command)
+        .args(args)
+        .env_remove("DISPLAY")
+        .env_remove("WAYLAND_DISPLAY")
+        .output()
+        .ok()?;
     let text = [output.stdout, output.stderr].concat();
     String::from_utf8_lossy(&text)
         .lines()
