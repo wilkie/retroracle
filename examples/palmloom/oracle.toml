@@ -50,6 +50,7 @@ args = [
     "{option.ramsize}",
     "{option.rom}",
     "{media.{option.media}}",
+    "{option.launch}",
 ]
 version_args = ["-version"]
 version = "0.264"
@@ -60,10 +61,19 @@ label = "Palm III, 2 MB, Palm OS 3.0 (English)"
 default = true
 media = ["rom-iii-30"]
 host = "mame"
-options = { driver = "palmiii", bios = "3.0e", ramsize = "2M", rom = "palmos30-en.rom", media = "rom-iii-30" }
+options = { driver = "palmiii", bios = "3.0e", ramsize = "2M", rom = "palmos30-en.rom", media = "rom-iii-30", launch = "inject" }
 
 [configuration.iii-30-debug]
 extends = "iii-30"
 label = "Palm III, 2 MB, Palm OS 3.0 (English), the debug ROM"
 media = ["rom-iii-30-debug"]
 options = { bios = "3.0ed", rom = "palmos30-en-dbg.rom", media = "rom-iii-30-debug" }
+
+# The reference again, with the probe launched as a person would launch it:
+# by a tap on Applications, and then on its icon. Only the `launch` probe is
+# recorded here, to be held to its recording on iii-30: where its icon is
+# drawn depends on its name.
+[configuration.iii-30-tapped]
+extends = "iii-30"
+label = "Palm III, 2 MB, Palm OS 3.0 (English), the probe launched by a tap on its icon"
+options = { launch = "tap:133:68" }
