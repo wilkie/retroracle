@@ -15,6 +15,7 @@ use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use crate::case::{self, Case};
@@ -112,6 +113,8 @@ pub struct Recorder {
     pub project: Project,
     /// Where `oracle.toml` is.
     pub directory: PathBuf,
+    /// Each host's version, asked once: an emulator can be slow to say.
+    versions: Arc<Mutex<BTreeMap<String, String>>>,
 }
 
 impl Recorder {
@@ -122,6 +125,7 @@ impl Recorder {
         Ok(Self {
             project: Project::load(&directory)?,
             directory,
+            versions: Arc::default(),
         })
     }
 
@@ -247,6 +251,17 @@ impl Recorder {
         }
     }
 
+    /// A host's version, asked of it the first time and remembered.
+    fn version(&self, name: &str, host: &config::Host, command: &str) -> Result<String, String> {
+        let mut versions = self.versions.lock().expect("no run panics holding it");
+        if let Some(version) = versions.get(name) {
+            return Ok(version.clone());
+        }
+        let version = host_version(name, host, command)?;
+        versions.insert(name.to_string(), version.clone());
+        Ok(version)
+    }
+
     /// Where a recording of this configuration comes from.
     fn reference(
         &self,
@@ -322,7 +337,7 @@ impl Recorder {
 
         let identities = self.media(&resolved, &mut values)?;
         let command = self.command(host);
-        let version = host_version(&resolved.host, host, &command)?;
+        let version = self.version(&resolved.host, host, &command)?;
 
         let mut run = Run::new(&command, &scratch.join("host.log"));
         run.args = host
