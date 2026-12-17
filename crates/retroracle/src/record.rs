@@ -157,6 +157,9 @@ impl Recorder {
 
     /// Builds a case's stimulus, where the project says how.
     pub fn build(&self, case: &Case) -> Result<(), String> {
+        if case.is_program() {
+            return self.fetch_program(case);
+        }
         let Some((program, args)) = self.project.cases.build.split_first() else {
             return if case.stimulus.is_file() {
                 Ok(())
@@ -201,6 +204,69 @@ impl Recorder {
     /// The reference's media, each by its hash: what a recording says it
     /// came from. Each one's path becomes a `{media.NAME}` a host can be
     /// given.
+    /// What a host's arguments are filled in with, but the media.
+    fn values(
+        &self,
+        case: &Case,
+        configuration: &str,
+        resolved: &config::Configuration,
+        scratch: &Path,
+        output: &Path,
+    ) -> BTreeMap<String, String> {
+        let mut values = BTreeMap::from([
+            ("stimulus".to_string(), shown(&case.stimulus)),
+            ("output".to_string(), shown(output)),
+            ("run".to_string(), shown(scratch)),
+            ("oracle".to_string(), shown(&self.directory)),
+            ("case".to_string(), case.id.clone()),
+            ("configuration".to_string(), configuration.to_string()),
+            (
+                "with".to_string(),
+                case.with.iter().map(|path| shown(path)).collect::<Vec<_>>().join(":"),
+            ),
+            (
+                "timeline".to_string(),
+                serde_json::to_string(&case.timeline()).expect("a timeline is JSON"),
+            ),
+        ]);
+        for (name, value) in &resolved.options {
+            let text = value
+                .as_str()
+                .map_or_else(|| value.to_string(), str::to_string);
+            values.insert(format!("option.{name}"), text);
+        }
+        values
+    }
+
+    /// A program case's media, its program and what it is handed with,
+    /// fetched where they are not yet cached and held to their hashes.
+    fn fetch_program(&self, case: &Case) -> Result<(), String> {
+        let cache = self.directory.join(&self.project.paths.cache);
+        let supplied = self.directory.join(&self.project.paths.supplied);
+        let names = case.sidecar.program.iter().chain(&case.sidecar.with);
+        for name in names {
+            let media = self
+                .project
+                .media
+                .get(name)
+                .ok_or_else(|| format!("case {}: no media is called {name}", case.id))?;
+            match media.check(name, &cache, &supplied) {
+                State::Ready { .. } => {}
+                State::Missing => {
+                    media.fetch(name, &cache)?;
+                }
+                State::Wrong { path, found } => {
+                    return Err(format!(
+                        "case {}: media {name}, {}, is {found}, not what is pinned",
+                        case.id,
+                        path.display()
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+
     fn media(
         &self,
         resolved: &config::Configuration,
@@ -301,10 +367,12 @@ impl Recorder {
                 resolved.host, host.driver
             ));
         }
-        if !case.sidecar.timeline.is_empty() {
+        // The host plays a timeline, where it is given one.
+        let plays = host.args.iter().any(|arg| arg.contains("{timeline}"));
+        if !case.sidecar.timeline.is_empty() && !plays {
             return Err(format!(
-                "case {}: it has a timeline, and retroracle plays none yet",
-                case.id
+                "case {}: it has a timeline, and host {} is given none to play",
+                case.id, resolved.host
             ));
         }
 
@@ -320,20 +388,7 @@ impl Recorder {
         fs::create_dir_all(&scratch).map_err(|e| format!("{}: {e}", scratch.display()))?;
         let output = scratch.join("records.out");
 
-        let mut values = BTreeMap::from([
-            ("stimulus".to_string(), shown(&case.stimulus)),
-            ("output".to_string(), shown(&output)),
-            ("run".to_string(), shown(&scratch)),
-            ("oracle".to_string(), shown(&self.directory)),
-            ("case".to_string(), case.id.clone()),
-            ("configuration".to_string(), configuration.to_string()),
-        ]);
-        for (name, value) in &resolved.options {
-            let text = value
-                .as_str()
-                .map_or_else(|| value.to_string(), str::to_string);
-            values.insert(format!("option.{name}"), text);
-        }
+        let mut values = self.values(case, configuration, &resolved, &scratch, &output);
 
         let identities = self.media(&resolved, &mut values)?;
         let command = self.command(host);
@@ -507,13 +562,18 @@ fn shown(path: &Path) -> String {
 /// nothing has is refused: an argument silently left empty is a run of
 /// something else.
 fn expand(text: &str, values: &BTreeMap<String, String>) -> Result<String, String> {
+    // A value is put in with its own braces stood for by characters no name
+    // has, so that only a name is filled in again, a value never read for
+    // names: a timeline's JSON is a value.
+    const OPEN: char = '\u{E000}';
+    const CLOSE: char = '\u{E001}';
     let mut out = text.to_string();
     loop {
         let Some(close) = out.find('}') else {
             return if out.contains('{') {
                 Err(format!("{text}: a brace that is not closed"))
             } else {
-                Ok(out)
+                Ok(out.replace(OPEN, "{").replace(CLOSE, "}"))
             };
         };
         let Some(open) = out[..close].rfind('{') else {
@@ -522,8 +582,10 @@ fn expand(text: &str, values: &BTreeMap<String, String>) -> Result<String, Strin
         let name = &out[open + 1..close];
         let value = values
             .get(name)
-            .ok_or_else(|| format!("{text}: nothing is called {{{name}}}"))?;
-        out.replace_range(open..=close, value);
+            .ok_or_else(|| format!("{text}: nothing is called {{{name}}}"))?
+            .replace('{', &OPEN.to_string())
+            .replace('}', &CLOSE.to_string());
+        out.replace_range(open..=close, &value);
     }
 }
 

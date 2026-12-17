@@ -4,6 +4,10 @@
 //! extension: `cases/arithmetic/sums.c` is `arithmetic/sums`. A file of the
 //! same name ending `.toml` beside it, its sidecar, says anything else. A
 //! simple case needs none.
+//!
+//! A sidecar with no source beside it that names a `program` is a program
+//! case (`SPEC.md`, 6.5): its stimulus is that media, as it is fetched, and
+//! nothing is built.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -30,16 +34,24 @@ pub struct Sidecar {
     /// Its scripted input.
     #[serde(default)]
     pub timeline: Vec<toml::Value>,
+    /// A program case's program: the media that is its stimulus.
+    pub program: Option<String>,
+    /// Media handed to the host beside the stimulus, a program's own
+    /// files, in order.
+    #[serde(default)]
+    pub with: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Case {
     pub id: String,
     pub source: PathBuf,
-    /// What the reference is given: what is built from the source, or the
-    /// source itself.
+    /// What the reference is given: what is built from the source, the
+    /// source itself, or a program case's program.
     pub stimulus: PathBuf,
     pub sidecar: Sidecar,
+    /// The media the sidecar's `with` names, where they are cached.
+    pub with: Vec<PathBuf>,
 }
 
 /// Every file under a directory with an extension, in order. A directory
@@ -91,14 +103,52 @@ pub fn discover(directory: &Path, project: &Project) -> Result<Vec<Case>, String
             Some(extension) => built.join(format!("{id}.{extension}")),
             None => source.clone(),
         };
+        let with = cached_all(directory, project, &sidecar.with);
         found.push(Case {
             id,
             source,
             stimulus,
             sidecar,
+            with,
         });
     }
+    for sidecar_path in walk(&cases, "toml") {
+        if sidecar_path.with_extension(&project.cases.source).is_file() {
+            continue;
+        }
+        let text = fs::read_to_string(&sidecar_path)
+            .map_err(|e| format!("{}: {e}", sidecar_path.display()))?;
+        let sidecar: Sidecar =
+            toml::from_str(&text).map_err(|e| format!("{}: {e}", sidecar_path.display()))?;
+        let Some(program) = &sidecar.program else {
+            continue;
+        };
+        if !project.media.contains_key(program) {
+            return Err(format!(
+                "{}: its program, {program}, is no media oracle.toml names",
+                sidecar_path.display()
+            ));
+        }
+        let id = id_of(&cases, &sidecar_path)
+            .ok_or_else(|| format!("{}: not a name a case can have", sidecar_path.display()))?;
+        let stimulus = cached_all(directory, project, std::slice::from_ref(program)).remove(0);
+        let with = cached_all(directory, project, &sidecar.with);
+        found.push(Case {
+            id,
+            source: sidecar_path,
+            stimulus,
+            sidecar,
+            with,
+        });
+    }
+    found.sort_by(|a, b| a.id.cmp(&b.id));
     Ok(found)
+}
+
+/// Where media are cached, by name.
+fn cached_all(directory: &Path, project: &Project, names: &[String]) -> Vec<PathBuf> {
+    let cache = directory.join(&project.paths.cache);
+    names.iter().map(|name| crate::media::cached(&cache, name)).collect()
 }
 
 impl Case {
@@ -111,12 +161,22 @@ impl Case {
             .collect()
     }
 
-    /// The case's hash: over the stimulus as it is built now, and the
-    /// timeline. What a sidecar says for people is no part of it.
+    /// Whether it is a program case, its stimulus media and not built.
+    pub fn is_program(&self) -> bool {
+        self.sidecar.program.is_some()
+    }
+
+    /// The case's hash: over the stimulus as it is built now, the media it
+    /// is handed with, and the timeline. What a sidecar says for people is
+    /// no part of it.
     pub fn hash(&self) -> Result<String, String> {
         let stimulus =
             fs::read(&self.stimulus).map_err(|e| format!("{}: {e}", self.stimulus.display()))?;
         let mut hash = CaseHash::new().part("stimulus", &stimulus);
+        for path in &self.with {
+            let bytes = fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+            hash = hash.part("with", &bytes);
+        }
         if !self.sidecar.timeline.is_empty() {
             let timeline = serde_json::to_vec(&self.timeline()).expect("a timeline is JSON");
             hash = hash.part("timeline", &timeline);

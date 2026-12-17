@@ -470,6 +470,26 @@ observe = { "*.ASM" = "advisory" }
 A program case runs a real third-party program unmodified. The program is
 media: pinned by hash, never committed.
 
+- **Definition**: a sidecar with no source beside it that names a
+  `program`, a media item, is a program case. That media, as it is
+  fetched into the cache, is its stimulus; `with` names more media handed
+  to the host beside it, a program's own files, in order. Building it
+  fetches them and holds them to their hashes; its hash is over all of
+  them and the timeline.
+- **The host is handed** `{with}`, their paths joined by `:`, and
+  `{timeline}`, the timeline as JSON. retroracle does not play a timeline
+  itself: a host whose arguments take `{timeline}` plays it, and a case
+  with a timeline is refused on a host that is given none.
+
+```toml
+# oracle/cases/games/bridge.toml
+program        = "game-bridge"            # [media.game-bridge] in oracle.toml
+with           = []
+[[timeline]]
+at      = 20                              # seconds after the program starts
+picture = "first"
+```
+
 - Steps are commands with arguments, or a timeline of input.
 - Observations are whatever can be seen from outside: console and exit code
   per step (AmiLoom commands), a screen at a tick (MacLoom's first screens),

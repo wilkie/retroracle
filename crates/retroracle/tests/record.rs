@@ -4,6 +4,7 @@
 // `recorder` and `recorded` are the two words this is about.
 #![allow(clippy::similar_names)]
 
+use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -248,7 +249,7 @@ fn what_cannot_be_run_is_refused() {
         recorder
             .attempt(&timed, "sh", 1)
             .unwrap_err()
-            .contains("plays none yet")
+            .contains("is given none to play")
     );
 
     let elsewhere = case(
@@ -264,4 +265,55 @@ fn what_cannot_be_run_is_refused() {
             .contains("dos: not declared")
     );
     assert!(recorder.attempt(&elsewhere, "dos", 1).is_err());
+}
+
+#[test]
+fn a_program_case_is_its_media_and_what_it_is_handed() {
+    let recorder = project("program");
+    // The program, and a file of its own, as fetched media already cached;
+    // a host that is handed both and the timeline.
+    let program = format!("printf 'with\\t\\t%s\\n' \"$(basename \"$2\")\" >> \"$1\"\nprintf 'timeline\\t\\t%s\\n' \"$3\" >> \"$1\"\n{END}");
+    let data = "the program's own file\n";
+    let cache = recorder.directory.join(".cache/media");
+    fs::create_dir_all(&cache).unwrap();
+    fs::write(cache.join("game"), &program).unwrap();
+    fs::write(cache.join("game-data"), data).unwrap();
+    let mut toml = fs::read_to_string(recorder.directory.join("oracle.toml")).unwrap();
+    for (name, bytes) in [("game", program.as_bytes()), ("game-data", data.as_bytes())] {
+        writeln!(
+            toml,
+            "\n[media.{name}]\nsource = \"fetch\"\nurl = \"https://example.invalid/{name}\"\nsha256 = \"{}\"",
+            retroracle::hash::sha256_hex(bytes)
+        )
+        .unwrap();
+    }
+    toml.push_str("\n[host.player]\ndriver = \"command\"\ncommand = \"sh\"\nargs = [\"{stimulus}\", \"{output}\", \"{with}\", \"{timeline}\"]\nversion = \"posix\"\ntimeout = 20\n\n[configuration.player]\nlabel = \"A shell handed a program\"\nhost = \"player\"\n");
+    fs::write(recorder.directory.join("oracle.toml"), toml).unwrap();
+    let recorder = Recorder::open(&recorder.directory).unwrap();
+    let sidecar = "program = \"game\"\nwith = [\"game-data\"]\nconfigurations = [\"player\"]\n[[timeline]]\nat = 2\npicture = \"first\"\n";
+    let path = recorder.directory.join("cases/games/game.toml");
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(&path, sidecar).unwrap();
+
+    let cases = recorder.cases().unwrap();
+    let game = cases.iter().find(|case| case.id == "games/game").unwrap();
+    assert!(game.is_program());
+    assert_eq!(game.stimulus, cache.join("game"));
+    recorder.build(game).unwrap();
+    let attempt = recorder.attempt(game, "player", 1).unwrap();
+    let Outcome::Complete(recording) = attempt.outcome else {
+        panic!("{:?}", attempt.outcome);
+    };
+    let records = recording.observations["records"].value.clone().unwrap();
+    let said: Vec<String> = records
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|record| format!("{} {}", record["function"].as_str().unwrap(), record["result"].as_str().unwrap()))
+        .collect();
+    assert_eq!(
+        said,
+        ["with game-data", "timeline [{\"at\":2,\"picture\":\"first\"}]"],
+        "{records}"
+    );
 }
